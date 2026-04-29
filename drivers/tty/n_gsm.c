@@ -505,6 +505,12 @@ static inline u8 gsm_fcs_add_block(u8 fcs, u8 *c, int len)
 
 static int gsm_read_ea(unsigned int *val, u8 c)
 {
+	/* VORTIQ-X VXF Framework: cap accumulated EA value to prevent
+	 * unsigned overflow. The GSM spec uses at most 2-byte EA encoding,
+	 * but a malformed peer could send many non-EA bytes, causing
+	 * repeated left-shifts that overflow the unsigned int. */
+	if (*val > (UINT_MAX >> 7))
+		return c & EA; /* saturate: stop accumulating, wait for EA */
 	/* Add the next 7 bits into the value */
 	*val <<= 7;
 	*val |= c >> 1;
