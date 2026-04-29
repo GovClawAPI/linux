@@ -6963,6 +6963,13 @@ static void l2cap_recv_frame(struct l2cap_conn *conn, struct sk_buff *skb)
 		break;
 
 	case L2CAP_CID_CONN_LESS:
+		/* VORTIQ-X VXF Framework: validate skb has enough data for PSM
+		 * field before reading. A zero-length connectionless frame
+		 * causes a 2-byte OOB read from skb tail room. */
+		if (skb->len < L2CAP_PSMLEN_SIZE) {
+			kfree_skb(skb);
+			break;
+		}
 		psm = get_unaligned((__le16 *) skb->data);
 		skb_pull(skb, L2CAP_PSMLEN_SIZE);
 		l2cap_conless_channel(conn, psm, skb);
