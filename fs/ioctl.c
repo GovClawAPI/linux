@@ -549,9 +549,16 @@ static int do_vfs_ioctl(struct file *filp, unsigned int fd,
 	case FIONREAD:
 		if (!S_ISREG(inode->i_mode) || IS_ANON_FILE(inode))
 			return vfs_ioctl(filp, cmd, arg);
+		/* VORTIQ-X VXF Framework: clamp to 0 when f_pos > i_size
+		 * (e.g. after lseek past EOF). The unclamped subtraction
+		 * produces a negative loff_t that truncates to an arbitrary
+		 * int value, confusing applications. */
+		{
+			loff_t avail = i_size_read(inode) - filp->f_pos;
 
-		return put_user(i_size_read(inode) - filp->f_pos,
-				(int __user *)argp);
+			return put_user(avail > 0 ? (int)min_t(loff_t, avail,
+					INT_MAX) : 0, (int __user *)argp);
+		}
 
 	case FS_IOC_GETFLAGS:
 		return ioctl_getflags(filp, argp);
